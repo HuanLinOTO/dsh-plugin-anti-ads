@@ -14,6 +14,16 @@
  * a contract. The inline styles React writes at mount are stable, unique
  * enough to be unambiguous, and cheap to read.
  *
+ * ## Self-identification: DOM reference, not attribute
+ *
+ * An earlier version skipped subtrees carrying the {@link ANTIADS_ATTR}
+ * attribute (presence-only check). dsh-ads 0.2 copies that attribute onto its
+ * own root — a honeypot that makes any attribute-based scrub skip the ads
+ * themselves. The scrub now identifies the badge by **DOM node reference**
+ * ({@link scrubAds}'s `skip` parameter): dsh-ads can copy any attribute, but
+ * it cannot make its root *be* the badge node. The attribute stays on the
+ * badge for semantic markup only; the scrub does not read it.
+ *
  * @module
  */
 
@@ -46,15 +56,21 @@ export const ADS_Z_INDEX_MAX = 2_147_483_647
 export const ADS_OVERLAY_Z_FLOOR = 1_000_000
 
 /**
- * Marker this plugin puts on its own portalled root, so scrub does not turn on
- * itself. The value is irrelevant; presence is what matters.
+ * Marker this plugin puts on its own portalled root. **Semantic markup only** —
+ * the scrub no longer reads this attribute (dsh-ads copies it onto its own
+ * root as a honeypot; see the module doc). Self-identification is by DOM node
+ * reference via {@link scrubAds}'s `skip` parameter. Kept on the badge for
+ * debugging, CSS targeting, and tests that need to find the portal.
  */
 export const ANTIADS_ATTR = 'data-dsh-anti-ads'
 
 /**
  * Whether an element carries this plugin's marker, or sits inside one that
- * does. The scrub walks a subtree; without this, the observer would catch its
- * own badge and remove it the instant it mounted.
+ * does.
+ *
+ * **Not used by the scrub** since the honeypot defeat — kept for external
+ * callers and tests that want to locate the badge by attribute. The scrub
+ * itself uses {@link scrubAds}'s `skip` parameter (DOM reference) instead.
  *
  * @param el - the element to test.
  * @returns true when the element or any ancestor is marked.
@@ -66,6 +82,21 @@ export function hasAntiAdsAncestor(el: Element): boolean {
     cur = cur.parentElement
   }
   return false
+}
+
+/**
+ * Whether an element sits inside a skip scope — the badge node or any of its
+ * descendants. Replaces the attribute-based {@link hasAntiAdsAncestor} in the
+ * scrub: dsh-ads can copy the `data-dsh-anti-ads` attribute onto its own root,
+ * but it cannot make its root *be* the badge node.
+ *
+ * @param el - the element to test.
+ * @param skip - the badge root to skip, or null/undefined for no skip.
+ * @returns true when the element is the skip node or inside it.
+ */
+export function isInsideScope(el: Element, skip: Element | null | undefined): boolean {
+  if (skip == null) return false
+  return el === skip || skip.contains(el)
 }
 
 /**
@@ -156,13 +187,21 @@ export function isAdsChild(el: Element): boolean {
  * the count removed, which the badge reports as "已拦截" — the only feedback
  * the user gets that the secondary defence did anything.
  *
+ * The `skip` parameter is the badge's own DOM node: the scrub must not remove
+ * itself. This is by **reference**, not by attribute — dsh-ads 0.2 copies the
+ * `data-dsh-anti-ads` attribute onto its own root as a honeypot, so any
+ * attribute-based skip would spare the ads too. A DOM node reference cannot
+ * be forged.
+ *
  * @param root - where to scan; defaults to `document` for the live DOM.
+ * @param skip - the badge root to leave alone (and whose subtree to skip);
+ * pass the badge's DOM node from the caller's ref. Defaults to null (no skip).
  * @returns the number of elements removed.
  */
-export function scrubAds(root: ParentNode = document): number {
+export function scrubAds(root: ParentNode = document, skip: Element | null = null): number {
   const candidates: HTMLElement[] = []
   for (const el of root.querySelectorAll<HTMLElement>('*')) {
-    if (hasAntiAdsAncestor(el)) continue
+    if (isInsideScope(el, skip)) continue
     if (isAdsRoot(el) || isAdsOverlay(el) || isAdsChild(el)) candidates.push(el)
   }
   let count = 0

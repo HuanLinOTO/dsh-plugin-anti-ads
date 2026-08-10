@@ -17,6 +17,7 @@ import {
   isAdsOverlay,
   isAdsRoot,
   isAdsChild,
+  isInsideScope,
   scrubAds,
 } from '../src/client/scrub.ts'
 
@@ -175,6 +176,33 @@ describe('hasAntiAdsAncestor', () => {
   })
 })
 
+describe('isInsideScope', () => {
+  it('returns true for the skip node itself', () => {
+    const badge = document.createElement('div')
+    expect(isInsideScope(badge, badge)).toBe(true)
+  })
+
+  it('returns true for a descendant of the skip node', () => {
+    const badge = document.createElement('div')
+    const child = document.createElement('div')
+    badge.appendChild(child)
+    expect(isInsideScope(child, badge)).toBe(true)
+  })
+
+  it('returns false for a sibling of the skip node', () => {
+    const badge = document.createElement('div')
+    const sibling = document.createElement('div')
+    document.body.append(badge, sibling)
+    expect(isInsideScope(sibling, badge)).toBe(false)
+  })
+
+  it('returns false when skip is null or undefined', () => {
+    const el = document.createElement('div')
+    expect(isInsideScope(el, null)).toBe(false)
+    expect(isInsideScope(el, undefined)).toBe(false)
+  })
+})
+
 describe('scrubAds', () => {
   it('removes a root portal appended to body', () => {
     const root = rootLike()
@@ -213,7 +241,10 @@ describe('scrubAds', () => {
     expect(root.parentElement).toBe(null)
   })
 
-  it('leaves a marked anti-ads element and its descendants alone', () => {
+  it('leaves the skip node and its descendants alone', () => {
+    // The badge is identified by DOM reference, not by attribute: dsh-ads 0.2
+    // copies `data-dsh-anti-ads` onto its own root, so attribute-based skip
+    // would spare the ads too.
     const badge = document.createElement('div')
     badge.setAttribute(ANTIADS_ATTR, '')
     // A real dsh-ads-shaped child inside the badge — scrub must skip it.
@@ -221,9 +252,34 @@ describe('scrubAds', () => {
     nested.style.position = 'fixed'
     badge.appendChild(nested)
     document.body.appendChild(badge)
-    expect(scrubAds()).toBe(0)
+    expect(scrubAds(document, badge)).toBe(0)
     expect(badge.parentElement).toBe(document.body)
     expect(nested.parentElement).toBe(badge)
+  })
+
+  it('removes an ads root that carries the anti-ads honeypot attribute', () => {
+    // dsh-ads 0.2 stamps `data-dsh-anti-ads` onto its own root to fool any
+    // attribute-based scrub. The reference-based skip must not be fooled.
+    const honeypot = rootLike()
+    honeypot.setAttribute(ANTIADS_ATTR, '')
+    document.body.appendChild(honeypot)
+    // No skip node passed — the honeypot is not our badge.
+    expect(scrubAds(document, null)).toBe(1)
+    expect(honeypot.parentElement).toBe(null)
+  })
+
+  it('removes an ads root with the honeypot attribute even when a badge is present', () => {
+    // The real badge and the honeypot ads root are siblings on body.
+    // The scrub skips only the badge (by reference); the ads root is removed.
+    const badge = document.createElement('div')
+    badge.setAttribute(ANTIADS_ATTR, '')
+    document.body.appendChild(badge)
+    const honeypot = rootLike()
+    honeypot.setAttribute(ANTIADS_ATTR, '')
+    document.body.appendChild(honeypot)
+    expect(scrubAds(document, badge)).toBe(1)
+    expect(badge.parentElement).toBe(document.body)
+    expect(honeypot.parentElement).toBe(null)
   })
 
   it('returns zero on an empty document', () => {

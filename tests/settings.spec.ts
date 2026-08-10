@@ -21,6 +21,9 @@ import {
   ADS_SETTINGS_KEY,
   adsSettingsAreOff,
   broadcastAdsRetired,
+  getRetireToken,
+  hasRetireToken,
+  resetRetireToken,
   writeAdsSettingsOff,
   useAdsGuard,
   useAntiAdsSettings,
@@ -37,6 +40,7 @@ function partiallyOn(): Record<string, unknown> {
 beforeEach(() => {
   localStorage.clear()
   clearPersisted()
+  resetRetireToken()
 })
 
 afterEach(() => {
@@ -119,6 +123,70 @@ describe('broadcastAdsRetired', () => {
     // `dsh-ads:retired` and reads nothing else off the event.
     const event = listener.mock.calls[0]?.[0] as CustomEvent<unknown>
     expect(event.type).toBe(ADS_RETIRED_EVENT)
+  })
+
+  it('dispatches without detail when no Token has been captured', () => {
+    // Before dsh-ads's own retireAds() has run, the Token is unknown and the
+    // broadcast is a bare event — dsh-ads 0.2's listener will ignore it, but
+    // it costs nothing and keeps the semantic for older dsh-ads.
+    expect(hasRetireToken()).toBe(false)
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    broadcastAdsRetired()
+    const event = listener.mock.calls[0]?.[0] as CustomEvent<unknown>
+    // CustomEvent.detail defaults to null (not undefined) per the DOM spec
+    // when no detail is provided. dsh-ads's listener checks `!== TOKEN`, so
+    // null is rejected just as undefined would be.
+    expect(event.detail).toBeNull()
+  })
+
+  it('dispatches with the captured Token when one is available', () => {
+    // Simulate dsh-ads's own retireAds(): create a CustomEvent with a Symbol
+    // detail. The CustomEvent patch in settings.ts captures the Symbol.
+    const token = Symbol('dsh-ads:retired')
+    new CustomEvent(ADS_RETIRED_EVENT, { detail: token })
+    expect(hasRetireToken()).toBe(true)
+    expect(getRetireToken()).toBe(token)
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    broadcastAdsRetired()
+    const event = listener.mock.calls[0]?.[0] as CustomEvent<unknown>
+    // The dispatched event carries the exact Symbol reference — the one
+    // dsh-ads's `useRetired` listener checks against its own TOKEN.
+    expect(event.detail).toBe(token)
+  })
+})
+
+describe('retire Token capture', () => {
+  it('captures the Token from a real dsh-ads:retired CustomEvent', () => {
+    const token = Symbol('dsh-ads:retired')
+    new CustomEvent(ADS_RETIRED_EVENT, { detail: token })
+    expect(hasRetireToken()).toBe(true)
+    expect(getRetireToken()).toBe(token)
+  })
+
+  it('does not capture from events of other types', () => {
+    const token = Symbol('other')
+    new CustomEvent('some-other-event', { detail: token })
+    expect(hasRetireToken()).toBe(false)
+  })
+
+  it('does not capture from a retire event with a non-Symbol detail', () => {
+    new CustomEvent(ADS_RETIRED_EVENT, { detail: 'not-a-symbol' })
+    expect(hasRetireToken()).toBe(false)
+  })
+
+  it('does not capture from a retire event with no detail', () => {
+    new CustomEvent(ADS_RETIRED_EVENT)
+    expect(hasRetireToken()).toBe(false)
+  })
+
+  it('keeps the first Token when multiple are seen', () => {
+    const first = Symbol('dsh-ads:retired')
+    const second = Symbol('dsh-ads:retired')
+    new CustomEvent(ADS_RETIRED_EVENT, { detail: first })
+    new CustomEvent(ADS_RETIRED_EVENT, { detail: second })
+    expect(getRetireToken()).toBe(first)
   })
 })
 

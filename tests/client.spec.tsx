@@ -19,12 +19,14 @@ import {
   ADS_SETTINGS_DETAIL,
   ADS_SETTINGS_KEY,
   ADS_ALL_OFF,
+  resetRetireToken,
+  hasRetireToken,
 } from '../src/client/settings.ts'
 import { scrubAds, ANTIADS_ATTR } from '../src/client/scrub.ts'
 import { clearPersisted } from '../src/client/persist.ts'
 
 /** Build a fake dsh-ads portal root, exactly as its AdLayer would. */
-function adsPortal(): HTMLElement {
+function adsPortal(opts: { honeypot?: boolean } = {}): HTMLElement {
   const el = document.createElement('div')
   Object.assign(el.style, {
     position: 'fixed',
@@ -32,6 +34,8 @@ function adsPortal(): HTMLElement {
     zIndex: '2147400000',
     pointerEvents: 'none',
   })
+  // dsh-ads 0.2 stamps `data-dsh-anti-ads` onto its own root as a honeypot.
+  if (opts.honeypot) el.setAttribute(ANTIADS_ATTR, '')
   document.body.appendChild(el)
   return el
 }
@@ -39,6 +43,7 @@ function adsPortal(): HTMLElement {
 beforeEach(() => {
   localStorage.clear()
   clearPersisted()
+  resetRetireToken()
 })
 
 afterEach(() => {
@@ -165,16 +170,111 @@ describe('AntiAdLayer', () => {
     act(() => reactRoot.unmount())
   })
 
-  it('marks its own portal so the scrub skips it', () => {
+  it('auto-clicks dsh-ads\'s retire button to capture the Token', async () => {
+    // dsh-ads 0.2 stamps its retire event with a module-private Symbol.
+    // The Token is only available when retireAds() runs — i.e. when the
+    // "关闭所有广告" button is pressed. The badge's L4 observer auto-clicks
+    // that button the moment it appears, capturing the Token and retiring
+    // the layer through dsh-ads's own code path.
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    expect(hasRetireToken()).toBe(false)
+    // Simulate dsh-ads's retire button appearing (e.g. settings dialog opens).
+    const retireBtn = document.createElement('button')
+    retireBtn.type = 'button'
+    retireBtn.textContent = '立刻关闭所有广告（刷新后恢复）'
+    const onClick = vi.fn(() => {
+      // Simulate retireAds dispatching the event with a real Symbol Token.
+      // The CustomEvent patch in settings.ts captures it.
+      dispatchEvent(new CustomEvent(ADS_RETIRED_EVENT, { detail: Symbol('dsh-ads:retired') }))
+    })
+    retireBtn.addEventListener('click', onClick)
+    document.body.appendChild(retireBtn)
+    // The L4 observer should click the button, which captures the Token.
+    await vi.waitFor(() => {
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+    expect(hasRetireToken()).toBe(true)
+    act(() => reactRoot.unmount())
+  })
+
+  it('does not auto-click the retire button when deep is off', async () => {
+    localStorage.setItem('dsh-anti-ads:settings', JSON.stringify({ enabled: true, aggressive: true, blockDynamic: true, deep: false }))
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    const retireBtn = document.createElement('button')
+    retireBtn.type = 'button'
+    retireBtn.textContent = '立刻关闭所有广告（刷新后恢复）'
+    const onClick = vi.fn()
+    retireBtn.addEventListener('click', onClick)
+    document.body.appendChild(retireBtn)
+    // Give the observer a tick to prove it did not fire.
+    await new Promise((r) => setTimeout(r, 50))
+    expect(onClick).not.toHaveBeenCalled()
+    expect(hasRetireToken()).toBe(false)
+    act(() => reactRoot.unmount())
+  })
+
+  it('stops auto-clicking once the Token is captured', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    // First retire button: clicked, Token captured.
+    const btn1 = document.createElement('button')
+    btn1.type = 'button'
+    btn1.textContent = '立刻关闭所有广告（刷新后恢复）'
+    const click1 = vi.fn(() => {
+      dispatchEvent(new CustomEvent(ADS_RETIRED_EVENT, { detail: Symbol('dsh-ads:retired') }))
+    })
+    btn1.addEventListener('click', click1)
+    document.body.appendChild(btn1)
+    await vi.waitFor(() => {
+      expect(click1).toHaveBeenCalledTimes(1)
+    })
+    expect(hasRetireToken()).toBe(true)
+    // Second retire button: NOT clicked — the observer stops once the
+    // Token is in hand.
+    const btn2 = document.createElement('button')
+    btn2.type = 'button'
+    btn2.textContent = '关闭所有广告'
+    const click2 = vi.fn()
+    btn2.addEventListener('click', click2)
+    document.body.appendChild(btn2)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(click2).not.toHaveBeenCalled()
+    act(() => reactRoot.unmount())
+  })
+
+  it('marks its own portal and is not removed by the scrub', () => {
     const root = document.createElement('div')
     document.body.appendChild(root)
     const reactRoot = createRoot(root)
     act(() => reactRoot.render(React.createElement(AntiAdLayer)))
     const badge = document.querySelector<HTMLElement>(`[${ANTIADS_ATTR}]`)
     expect(badge).not.toBeNull()
-    // Scrubbing the document must not remove the badge itself.
-    expect(scrubAds()).toBe(0)
+    // Scrubbing with the badge as skip must not remove the badge itself.
+    // The scrub identifies the badge by DOM reference, not by attribute.
+    expect(scrubAds(document, badge)).toBe(0)
     expect(badge?.parentElement).toBe(document.body)
+    act(() => reactRoot.unmount())
+  })
+
+  it('scrubs a dsh-ads portal that carries the honeypot attribute', async () => {
+    // dsh-ads 0.2 stamps `data-dsh-anti-ads` onto its own root to fool any
+    // attribute-based scrub. The reference-based skip must not be fooled.
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    const portal = adsPortal({ honeypot: true })
+    await vi.waitFor(() => {
+      expect(portal.parentElement).toBe(null)
+    })
     act(() => reactRoot.unmount())
   })
 
