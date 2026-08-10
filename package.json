@@ -1,7 +1,7 @@
 {
   "name": "@dsh-external/dsh-anti-ads",
-  "description": "DSH ad-suppression plugin: writes dsh-ads's own settings key to all-false, scrubs its portal from the DOM, and short-circuits its dynamic-tier fetch. Three layers, all client-side, all removable from a settings page of its own.",
-  "version": "0.1.0",
+  "description": "DSH ad-suppression plugin: writes dsh-ads's own settings key to all-false, broadcasts its retire event, scrubs its portal from the DOM, and short-circuits its dynamic-tier fetch. Four layers, all client-side, all removable from a settings page of its own.",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

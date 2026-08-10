@@ -1,19 +1,25 @@
 // @vitest-environment jsdom
 
 /**
- * Client tests: the three defences assembled in the layer.
+ * Client tests: the four defences assembled in the layer.
  *
  * Rendering the real component against a real jsdom document, not mocking
- * React: the write-through, the observer, and the fetch patch each get one
- * test that proves the defence acts on the live DOM/storage surface it would
- * in a session.
+ * React: the write-through, the observer, the fetch patch, and the retire
+ * broadcast each get one test that proves the defence acts on the live
+ * DOM/storage surface it would in a session.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import React from 'react'
 import { act } from 'react-dom/test-utils'
 import { createRoot } from 'react-dom/client'
 import { AntiAdLayer, REGISTRY_ROUTE } from '../src/client/AntiAdLayer.tsx'
-import { ADS_CHANGED_EVENT, ADS_SETTINGS_DETAIL, ADS_SETTINGS_KEY, ADS_ALL_OFF } from '../src/client/settings.ts'
+import {
+  ADS_CHANGED_EVENT,
+  ADS_RETIRED_EVENT,
+  ADS_SETTINGS_DETAIL,
+  ADS_SETTINGS_KEY,
+  ADS_ALL_OFF,
+} from '../src/client/settings.ts'
 import { scrubAds, ANTIADS_ATTR } from '../src/client/scrub.ts'
 import { clearPersisted } from '../src/client/persist.ts'
 
@@ -90,6 +96,21 @@ describe('AntiAdLayer', () => {
     act(() => reactRoot.unmount())
   })
 
+  it('still blocks the registry route when a cache-buster is appended', async () => {
+    // dsh-ads's client (or the shell's asset layer) could request the route
+    // with a query string; the block must match on the path, not the whole
+    // href, or the query would dodge it.
+    window.fetch = fetch
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    const response = await window.fetch(`${REGISTRY_ROUTE}?v=${Date.now()}`)
+    const payload = await response.json() as { plugins: unknown[] }
+    expect(payload.plugins).toEqual([])
+    act(() => reactRoot.unmount())
+  })
+
   it('lets unrelated fetches through', async () => {
     const mock = vi.fn(() => Promise.resolve(new Response('ok')))
     window.fetch = mock
@@ -100,6 +121,47 @@ describe('AntiAdLayer', () => {
     const response = await window.fetch('/other')
     expect(response.status).toBe(200)
     expect(mock).toHaveBeenCalledWith('/other', undefined)
+    act(() => reactRoot.unmount())
+  })
+
+  it('broadcasts dsh-ads\'s retire event on mount', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    // L4: dsh-ads's whole layer checks this flag before rendering anything,
+    // so one broadcast on mount retires it for the page load.
+    expect(listener).toHaveBeenCalledTimes(1)
+    act(() => reactRoot.unmount())
+  })
+
+  it('re-broadcasts retire when dsh-ads settings come back on', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    expect(listener).toHaveBeenCalledTimes(1)
+    localStorage.setItem(ADS_SETTINGS_KEY, JSON.stringify({ ...ADS_ALL_OFF, gutter: true }))
+    dispatchEvent(new CustomEvent(ADS_CHANGED_EVENT, { detail: ADS_SETTINGS_DETAIL }))
+    expect(listener).toHaveBeenCalledTimes(2)
+    act(() => reactRoot.unmount())
+  })
+
+  it('does not broadcast retire when the deep switch is off', () => {
+    localStorage.setItem('dsh-anti-ads:settings', JSON.stringify({ enabled: true, aggressive: true, blockDynamic: true, deep: false }))
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(AntiAdLayer)))
+    expect(listener).not.toHaveBeenCalled()
+    // The write-through still runs: only the broadcast is gated off.
+    expect(JSON.parse(localStorage.getItem(ADS_SETTINGS_KEY) as string)).toEqual(ADS_ALL_OFF)
     act(() => reactRoot.unmount())
   })
 

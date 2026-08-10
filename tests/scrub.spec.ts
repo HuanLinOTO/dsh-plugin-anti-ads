@@ -10,9 +10,11 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
+  ADS_OVERLAY_Z_FLOOR,
   ADS_ROOT_Z_INDEX,
   ANTIADS_ATTR,
   hasAntiAdsAncestor,
+  isAdsOverlay,
   isAdsRoot,
   isAdsChild,
   scrubAds,
@@ -36,6 +38,19 @@ function childLike(zIndex: number): HTMLElement {
   const el = document.createElement('div')
   el.style.position = 'fixed'
   el.style.zIndex = String(zIndex)
+  return el
+}
+
+/** Make a `<div>` shaped like a loose full-viewport click-through overlay. */
+function overlayLike(extra: Partial<CSSStyleDeclaration> = {}): HTMLElement {
+  const el = document.createElement('div')
+  Object.assign(el.style, {
+    position: 'fixed',
+    inset: '0px',
+    zIndex: String(ADS_OVERLAY_Z_FLOOR),
+    pointerEvents: 'none',
+    ...extra,
+  })
   return el
 }
 
@@ -99,6 +114,46 @@ describe('isAdsChild', () => {
   })
 })
 
+describe('isAdsOverlay', () => {
+  it('matches a full-viewport click-through overlay above the floor', () => {
+    expect(isAdsOverlay(overlayLike())).toBe(true)
+  })
+
+  it('matches the spelled-out four-edge serialisation of inset', () => {
+    const el = overlayLike()
+    el.style.inset = ''
+    el.style.top = '0px'
+    el.style.left = '0px'
+    el.style.width = '100vw'
+    el.style.height = '100vh'
+    expect(isAdsOverlay(el)).toBe(true)
+  })
+
+  it('rejects when pointer-events is not none', () => {
+    expect(isAdsOverlay(overlayLike({ pointerEvents: 'auto' }))).toBe(false)
+  })
+
+  it('rejects a z-index below the floor', () => {
+    expect(isAdsOverlay(overlayLike({ zIndex: String(ADS_OVERLAY_Z_FLOOR - 1) }))).toBe(false)
+  })
+
+  it('rejects a non-integer z-index', () => {
+    const el = overlayLike()
+    el.style.zIndex = 'auto'
+    expect(isAdsOverlay(el)).toBe(false)
+  })
+
+  it('rejects a non-full-viewport fixed layer', () => {
+    const el = overlayLike()
+    el.style.inset = ''
+    el.style.top = '12px'
+    el.style.left = '12px'
+    el.style.width = '200px'
+    el.style.height = '120px'
+    expect(isAdsOverlay(el)).toBe(false)
+  })
+})
+
 describe('hasAntiAdsAncestor', () => {
   it('returns true for the marked element itself', () => {
     const el = document.createElement('div')
@@ -136,6 +191,15 @@ describe('scrubAds', () => {
     expect(scrubAds()).toBe(1)
     expect(child.parentElement).toBe(null)
     expect(innocent.parentElement).toBe(document.body)
+  })
+
+  it('removes a restyled overlay root outside the exact signature', () => {
+    // The root's exact match pins all four inline styles; a version that
+    // serialises them differently must still be caught by shape.
+    const overlay = overlayLike({ zIndex: '999999999' })
+    document.body.appendChild(overlay)
+    expect(scrubAds()).toBe(1)
+    expect(overlay.parentElement).toBe(null)
   })
 
   it('does not double-count a child whose root was also removed', () => {

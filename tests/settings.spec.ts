@@ -16,9 +16,11 @@ import { createRoot } from 'react-dom/client'
 import {
   ADS_ALL_OFF,
   ADS_CHANGED_EVENT,
+  ADS_RETIRED_EVENT,
   ADS_SETTINGS_DETAIL,
   ADS_SETTINGS_KEY,
   adsSettingsAreOff,
+  broadcastAdsRetired,
   writeAdsSettingsOff,
   useAdsGuard,
   useAntiAdsSettings,
@@ -107,19 +109,33 @@ describe('writeAdsSettingsOff', () => {
   })
 })
 
+describe('broadcastAdsRetired', () => {
+  it('dispatches dsh-ads\'s retire event', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    broadcastAdsRetired()
+    expect(listener).toHaveBeenCalledTimes(1)
+    // The contract is the event name: dsh-ads's `useRetired` listens on
+    // `dsh-ads:retired` and reads nothing else off the event.
+    const event = listener.mock.calls[0]?.[0] as CustomEvent<unknown>
+    expect(event.type).toBe(ADS_RETIRED_EVENT)
+  })
+})
+
 describe('useAntiAdsSettings', () => {
   it('defaults to everything on', () => {
     const settings = { ...DEFAULT_ANTI_ADS_SETTINGS } as AntiAdsSettings
     expect(settings.enabled).toBe(true)
     expect(settings.aggressive).toBe(true)
     expect(settings.blockDynamic).toBe(true)
+    expect(settings.deep).toBe(true)
   })
 })
 
 describe('useAdsGuard', () => {
   it('writes all-off once on mount when enabled', () => {
     function Harness() {
-      useAdsGuard(true)
+      useAdsGuard(true, true)
       return null
     }
     const root = document.createElement('div')
@@ -130,11 +146,41 @@ describe('useAdsGuard', () => {
     act(() => reactRoot.unmount())
   })
 
+  it('broadcasts the retire event once on mount when deep is on', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    function Harness() {
+      useAdsGuard(true, true)
+      return null
+    }
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(Harness)))
+    expect(listener).toHaveBeenCalledTimes(1)
+    act(() => reactRoot.unmount())
+  })
+
+  it('does not broadcast the retire event when deep is off', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    function Harness() {
+      useAdsGuard(true, false)
+      return null
+    }
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(Harness)))
+    expect(listener).not.toHaveBeenCalled()
+    act(() => reactRoot.unmount())
+  })
+
   it('re-suppresses when dsh-ads settings come back on', () => {
     let changed = false
     addEventListener(ADS_CHANGED_EVENT, () => { changed = true })
     function Harness() {
-      useAdsGuard(true)
+      useAdsGuard(true, true)
       return null
     }
     const root = document.createElement('div')
@@ -146,6 +192,44 @@ describe('useAdsGuard', () => {
     dispatchEvent(new CustomEvent(ADS_CHANGED_EVENT, { detail: ADS_SETTINGS_DETAIL }))
     expect(adsSettingsAreOff(JSON.parse(localStorage.getItem(ADS_SETTINGS_KEY) as string))).toBe(true)
     expect(changed).toBe(true)
+    act(() => reactRoot.unmount())
+  })
+
+  it('re-broadcasts the retire event when settings come back on and deep is on', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    function Harness() {
+      useAdsGuard(true, true)
+      return null
+    }
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(Harness)))
+    expect(listener).toHaveBeenCalledTimes(1)
+    localStorage.setItem(ADS_SETTINGS_KEY, JSON.stringify(partiallyOn()))
+    dispatchEvent(new CustomEvent(ADS_CHANGED_EVENT, { detail: ADS_SETTINGS_DETAIL }))
+    // One on mount, one on the re-arm.
+    expect(listener).toHaveBeenCalledTimes(2)
+    act(() => reactRoot.unmount())
+  })
+
+  it('does not re-broadcast retire when deep is off but settings come back on', () => {
+    const listener = vi.fn()
+    addEventListener(ADS_RETIRED_EVENT, listener)
+    function Harness() {
+      useAdsGuard(true, false)
+      return null
+    }
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const reactRoot = createRoot(root)
+    act(() => reactRoot.render(React.createElement(Harness)))
+    localStorage.setItem(ADS_SETTINGS_KEY, JSON.stringify(partiallyOn()))
+    dispatchEvent(new CustomEvent(ADS_CHANGED_EVENT, { detail: ADS_SETTINGS_DETAIL }))
+    // The write-through still re-arms; only the broadcast is gated off.
+    expect(adsSettingsAreOff(JSON.parse(localStorage.getItem(ADS_SETTINGS_KEY) as string))).toBe(true)
+    expect(listener).not.toHaveBeenCalled()
     act(() => reactRoot.unmount())
   })
 })

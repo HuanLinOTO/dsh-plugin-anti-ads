@@ -32,6 +32,20 @@ export const ADS_Z_INDEX_MIN = ADS_ROOT_Z_INDEX
 export const ADS_Z_INDEX_MAX = 2_147_483_647
 
 /**
+ * Floor of the loose full-viewport overlay signature, {@link isAdsOverlay}.
+ *
+ * The root portal is caught by its exact z-index, but a future dsh-ads could
+ * restyle the same element — serialise `inset` as four longs, drop below
+ * `2_147_400_000` to dodge the band. The fallback therefore matches by
+ * *shape* instead: a full-viewport, click-through (`pointer-events: none`)
+ * overlay is the shape of an ad layer and of nothing in the shell — the
+ * shell's own overlays (modals, menus, tooltips) sit at z 1100 or below and
+ * are interactive, so the million floor keeps them out with a four-order
+ * margin.
+ */
+export const ADS_OVERLAY_Z_FLOOR = 1_000_000
+
+/**
  * Marker this plugin puts on its own portalled root, so scrub does not turn on
  * itself. The value is irrelevant; presence is what matters.
  */
@@ -76,6 +90,42 @@ export function isAdsRoot(el: Element): boolean {
 }
 
 /**
+ * Whether an element is a full-viewport, click-through overlay at a
+ * z-index no first-party surface uses.
+ *
+ * The root's exact signature ({@link isAdsRoot}) pins all four inline
+ * styles React writes at mount. A dsh-ads that changes any one of them —
+ * serialising `inset: 0` as four longs, using a different z-index, adding a
+ * wrapping div with the styles moved one level up — drops out of that
+ * signature while still being the same thing: a layer that covers the
+ * viewport, lets clicks pass through, and sits far above every real UI.
+ *
+ * The combination is what makes this safe to match loosely: `position:
+ * fixed` + `pointer-events: none` + full viewport + z-index above a million
+ * describes an invisible click-through ceiling. The shell's dialogs and
+ * menus are interactive (auto), its loading surfaces cap out around
+ * z 1100, and nothing first-party floats above a million — so the floor
+ * cannot collide, and the rest of the signature makes an ad layer's root
+ * the only plausible inhabitant of that space.
+ *
+ * @param el - any element.
+ * @returns true when the element matches the loose overlay signature.
+ */
+export function isAdsOverlay(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  const s = el.style
+  if (s.position !== 'fixed' || s.pointerEvents !== 'none') return false
+  const z = Number(s.zIndex)
+  if (!Number.isInteger(z) || z < ADS_OVERLAY_Z_FLOOR) return false
+  // React serialises `inset: 0` as '0px'; a hand-written or restyled root
+  // could instead spell out the four edges.
+  if (s.inset === '0px') return true
+  return s.top === '0px' && s.left === '0px'
+    && (s.width === '100vw' || s.width === '100%')
+    && (s.height === '100vh' || s.height === '100%')
+}
+
+/**
  * Whether an element is a dsh-ads placement sitting loose on `document.body`
  * rather than inside the root portal.
  *
@@ -113,7 +163,7 @@ export function scrubAds(root: ParentNode = document): number {
   const candidates: HTMLElement[] = []
   for (const el of root.querySelectorAll<HTMLElement>('*')) {
     if (hasAntiAdsAncestor(el)) continue
-    if (isAdsRoot(el) || isAdsChild(el)) candidates.push(el)
+    if (isAdsRoot(el) || isAdsOverlay(el) || isAdsChild(el)) candidates.push(el)
   }
   let count = 0
   for (const el of candidates) {

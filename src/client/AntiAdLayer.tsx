@@ -1,5 +1,5 @@
 /**
- * The anti-ads layer: three defences, one badge.
+ * The anti-ads layer: four defences, one badge.
  *
  * Mounted on the composer's input dock, same slot dsh-ads's layer uses but at
  * a later order, so its write-through runs after dsh-ads's layer is live.
@@ -12,12 +12,17 @@
  *    that stops reading them) and removes it by shape.
  *  - L3, fetch short-circuit: the dynamic-tier registry request is answered
  *    with an empty list before it leaves the page.
+ *  - L4, retire broadcast: dispatches dsh-ads's own `dsh-ads:retired` event,
+ *    the module-scope "关闭所有广告" state its 480882a introduced. The layer
+ *    checks that flag before rendering anything at all, so the broadcast
+ *    retires it wholesale — the one suppression the write-through cannot
+ *    express, and the one that survives dsh-ads ignoring its own settings.
  *
- * All three are independent: any one failing leaves the other two standing,
+ * All four are independent: any one failing leaves the other three standing,
  * and disabling one (from the badge or the settings page) leaves the others
  * running.
  *
- * The badge is deliberately minimal — a corner chip with a count and three
+ * The badge is deliberately minimal — a corner chip with a count and four
  * switches. No fake antivirus windows, no decoy close buttons: the joke of
  * dsh-ads is excess, and the point of this plugin is that the joke stops.
  */
@@ -132,7 +137,7 @@ function Switch({ checked, label, onClick }: {
  */
 export function AntiAdLayer() {
   const [settings, setSettings] = useAntiAdsSettings()
-  const { enabled, aggressive, blockDynamic } = settings
+  const { enabled, aggressive, blockDynamic, deep } = settings
   // How many elements L2 has removed this page load. Not persisted: a counter
   // that survives reloads would be a claim nobody can check.
   const [scrubbed, setScrubbed] = useState(0)
@@ -140,9 +145,11 @@ export function AntiAdLayer() {
   const scrubbedRef = useRef(0)
   const setter = (patch: Partial<typeof settings>) => setSettings({ ...settings, ...patch })
 
-  // L1: write-through on mount, and re-suppress whenever dsh-ads's own
-  // storage contract announces a change back to on.
-  useAdsGuard(enabled)
+  // L1 + L4: write-through on mount, and re-suppress whenever dsh-ads's own
+  // storage contract announces a change back to on — writing the all-off
+  // object and re-broadcasting the retire event (idempotent, so re-dispatch
+  // is free).
+  useAdsGuard(enabled, deep)
 
   // When the master switch is turned off, restore dsh-ads's defaults so the
   // ads come back. This must run *after* the guard above has unsubscribed —
@@ -177,14 +184,17 @@ export function AntiAdLayer() {
   // L3: answer the dynamic-tier registry request with an empty list. dsh-ads's
   // client treats a broken response the same as an absent one, so the whole
   // route can be short-circuited without touching the built-in banners' code
-  // path. Restored on teardown; skipped entirely where fetch is absent.
+  // path. Matched on the path after stripping any query/hash — a cache-buster
+  // appended by the shell or a future dsh-ads must not dodge the block.
+  // Restored on teardown; skipped entirely where fetch is absent.
   useEffect(() => {
     if (!enabled || !blockDynamic) return
     const original = window.fetch
     if (typeof original !== 'function') return
     const patched: typeof fetch = (input, init) => {
-      const url = typeof input === 'string' ? input : (input instanceof URL ? input.href : input.url)
-      if (url.endsWith(REGISTRY_ROUTE)) {
+      const href = typeof input === 'string' ? input : (input instanceof URL ? input.href : input.url)
+      const path = href.split(/[?#]/, 1)[0] ?? href
+      if (path.endsWith(REGISTRY_ROUTE)) {
         return Promise.resolve(new Response(EMPTY_REGISTRY, {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -197,7 +207,9 @@ export function AntiAdLayer() {
   }, [enabled, blockDynamic])
 
   // Disabling the master switch is the honest "恢复广告" control: the effect
-  // above restores dsh-ads's defaults once the guard has unsubscribed.
+  // above restores dsh-ads's defaults once the guard has unsubscribed. One
+  // caveat — if L4 had already broadcast the retire event, dsh-ads's layer
+  // stays retired until the next reload: that flag is deliberately one-way.
 
   if (!enabled) return null
   return createPortal(
@@ -221,8 +233,9 @@ export function AntiAdLayer() {
           <Switch checked={enabled} label="启用拦截（关闭即恢复广告）" onClick={() => setter({ enabled: false })} />
           <Switch checked={aggressive} label="兜底清理残留广告" onClick={() => setter({ aggressive: !aggressive })} />
           <Switch checked={blockDynamic} label="屏蔽动态广告源" onClick={() => setter({ blockDynamic: !blockDynamic })} />
+          <Switch checked={deep} label="深层拦截（广播本次关闭）" onClick={() => setter({ deep: !deep })} />
           <div style={noteStyle}>
-            通过 dsh-ads 自身的设置开关关闭全部广告位，并清理其残留弹层。
+            通过 dsh-ads 自身的设置开关与「本次关闭」广播关闭全部广告位，并清理其残留弹层。
             未安装 dsh-ads 时本插件无任何效果。
           </div>
         </div>

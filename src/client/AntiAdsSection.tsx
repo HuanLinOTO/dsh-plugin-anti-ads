@@ -107,7 +107,7 @@ export function AntiAdsSection() {
         <div style={{ marginTop: 2 }}>仅对 dsh-ads 生效；未安装 dsh-ads 时本插件无任何效果。</div>
       </div>
       <div style={{ ...blurbStyle, marginBottom: 6, opacity: 0.6 }}>
-        拦截方式：写入 dsh-ads 自身的设置使其关闭全部广告位，并清理其残留弹层。
+        拦截方式：写入 dsh-ads 自身的设置使其关闭全部广告位，广播其「本次关闭」事件，并清理残留弹层。
       </div>
       <div style={rowStyle}>
         <div>
@@ -130,8 +130,16 @@ export function AntiAdsSection() {
         </div>
         <Toggle on={settings.blockDynamic} label="屏蔽动态广告源" onToggle={() => set({ blockDynamic: !settings.blockDynamic })} />
       </div>
+      <div style={rowStyle}>
+        <div>
+          <div style={labelStyle}>🧯 深层拦截（广播本次关闭）</div>
+          <div style={blurbStyle}>向 dsh-ads 广播其自身的「本次会话关闭」事件，整个广告层隐藏到刷新</div>
+        </div>
+        <Toggle on={settings.deep} label="深层拦截（广播本次关闭）" onToggle={() => set({ deep: !settings.deep })} />
+      </div>
       <div style={{ ...blurbStyle, marginTop: 18 }}>
-        关闭「启用拦截」会同时把 dsh-ads 的设置恢复为默认，并保留到这里重新打开拦截。
+        关闭「启用拦截」会同时把 dsh-ads 的设置恢复为默认；若「深层拦截」已广播过本次关闭，dsh-ads
+        的广告层要到刷新页面后才会回来。
       </div>
     </div>
   )
