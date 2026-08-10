@@ -1,0 +1,6 @@
+# dsh bundle patch: inserts this plugin into a profile's layer stack.
+# order is irrelevant at the patch layer — the dock slot's own `order: 100`
+# is what puts anti-ads's write-through after dsh-ads's mount (order 90).
+- insert:
+    - id: dsh-anti-ads
+      name: '@dsh-external/dsh-anti-ads'
