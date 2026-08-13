@@ -3,4 +3,4 @@
 # is what puts anti-ads's write-through after dsh-ads's mount (order 90).
 - insert:
     - id: dsh-anti-ads
-      name: '@dsh-external/dsh-anti-ads'
+      name: '@huanlin/dsh-plugin-anti-ads'

@@ -20,7 +20,7 @@
 import type { CSSProperties } from 'react'
 import { useAntiAdsSettings } from './settings.ts'
 
-const REPO_URL = 'https://github.com/dsh-external/dsh-anti-ads'
+const REPO_URL = 'https://github.com/huanlinoto/dsh-plugin-anti-ads'
 
 const rowStyle: CSSProperties = {
   display: 'flex',
@@ -100,7 +100,7 @@ export function AntiAdsSection() {
         <div>
           本页由社区插件{' '}
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" style={linkStyle}>
-            @dsh-external/dsh-anti-ads
+            @huanlin/dsh-plugin-anti-ads
           </a>{' '}
           提供，非 DeepSeek 官方功能。
         </div>

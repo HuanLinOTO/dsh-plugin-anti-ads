@@ -1,8 +1,11 @@
 {
-  "name": "@dsh-external/dsh-anti-ads",
+  "name": "@huanlin/dsh-plugin-anti-ads",
   "description": "DSH ad-suppression plugin: writes dsh-ads's own settings key to all-false, broadcasts its retire event, scrubs its portal from the DOM, and short-circuits its dynamic-tier fetch. Four layers, all client-side, all removable from a settings page of its own.",
   "version": "0.2.0",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": ["dsh-plugin"],
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -44,21 +47,21 @@
     "schemastery": "*"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-client-runtime": "link:C:/Users/Administrator/.dsh/source/current/packages/client/runtime",
-    "@deepseek-ai/dsh-client-ui-conversation": "link:C:/Users/Administrator/.dsh/source/current/packages/client/ui-conversation",
-    "@deepseek-ai/dsh-client-ui-settings": "link:C:/Users/Administrator/.dsh/source/current/packages/client/ui-settings",
-    "@deepseek-ai/dsh-client-ui-slots": "link:C:/Users/Administrator/.dsh/source/current/packages/client/ui-slots",
+    "@deepseek-ai/dsh-client-runtime": "^0.0.1-rc.1",
+    "@deepseek-ai/dsh-client-ui-conversation": "^0.0.1-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "^0.0.1-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.0.1-rc.1",
     "@types/node": "^22.0.0",
     "@types/react": "~18.3.1",
     "@types/react-dom": "^18.3.1",
-    "cordis": "link:C:/Users/Administrator/.dsh/source/current/vendor/cordis",
+    "cordis": "^4.0.0-rc.8",
     "jsdom": "^25.0.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "schemastery": "link:C:/Users/Administrator/.dsh/source/current/vendor/schemastery",
+    "schemastery": "^3.18.0",
     "tsdown": "^0.22.2",
     "typescript": "^5.9.3",
     "vitest": "^4.1.1"
   },
-  "license": "BSD-3-Clause"
+  "license": "AGPL-3.0"
 }

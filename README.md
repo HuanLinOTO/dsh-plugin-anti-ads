@@ -24,7 +24,7 @@
 构建产物随仓库分发（`lib/` 已提交），无 install、无 build、无运行时依赖：
 
 ```sh
-git clone https://github.com/dsh-external/dsh-anti-ads.git
+git clone https://github.com/huanlinoto/dsh-plugin-anti-ads.git
 dsh plugin --profile web add link:/path/to/dsh-anti-ads
 # 重启 dsh web，刷新页面
 ```

@@ -10,11 +10,11 @@
  */
 import type { UserConfig } from 'tsdown'
 
-const PLUGIN_ID = '@dsh-external/dsh-anti-ads'
+const PLUGIN_ID = '@huanlin/dsh-plugin-anti-ads'
 
 /** Module specifiers the dsh web shell shares into its frozen module table. */
 const PLATFORM_MODULES = [
-  'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'cordis',
+  'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',
   '@deepseek-ai/dsh-client-ui-slots',
   '@deepseek-ai/dsh-client-web-react',
   '@deepseek-ai/dsh-client-ui-primitives',
@@ -35,7 +35,7 @@ export default [
     dts: true,
     clean: true,
     deps: {
-      neverBundle: ['schemastery', 'cordis'],
+      neverBundle: ['schemastery', '@deepseek-ai/cordis'],
     },
   },
   {

@@ -9,7 +9,7 @@
  * shadow `/dsh-ads/registry.json` from the host side has somewhere to land;
  * for now, applying it does nothing.
  *
- * @module @dsh-external/dsh-anti-ads
+ * @module @huanlin/dsh-plugin-anti-ads
  */
 /** Plugin configuration; intentionally empty — every knob lives client-side. */
 interface Config {}

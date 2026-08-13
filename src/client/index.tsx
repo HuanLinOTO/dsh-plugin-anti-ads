@@ -13,7 +13,7 @@
  * reads `settings.feed` on every render, so the write-through hides it with
  * no chain involvement at all.
  *
- * @module @dsh-external/dsh-anti-ads
+ * @module @huanlin/dsh-plugin-anti-ads
  */
 
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'

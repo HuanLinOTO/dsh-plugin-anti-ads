@@ -1,5 +1,5 @@
 {
-  "id": "@dsh-external/dsh-anti-ads",
+  "id": "@huanlin/dsh-plugin-anti-ads",
   "version": "0.2.0",
   "main": "./lib/index.js",
   "client": {
