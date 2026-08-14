@@ -1,3 +1,5 @@
+本项目已被dshfind.com收录
+
 # dsh-anti-ads
 
 给 DSH Web UI 安装的广告拦截器——拦截对象只有 [dsh-ads](https://github.com/dsh-external/dsh-ads) 一个。右下角一枚小徽章，广告没了，徽章记着拦掉了几个弹层。
