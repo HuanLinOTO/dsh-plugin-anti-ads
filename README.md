@@ -2,6 +2,8 @@
 
 # dsh-anti-ads
 
+[![npm version](https://img.shields.io/npm/v/@huanlin/dsh-plugin-anti-ads)](https://www.npmjs.com/package/@huanlin/dsh-plugin-anti-ads)
+
 给 DSH Web UI 安装的广告拦截器——拦截对象只有 [dsh-ads](https://github.com/dsh-external/dsh-ads) 一个。右下角一枚小徽章，广告没了，徽章记着拦掉了几个弹层。
 
 ## 它是怎么拦的
@@ -26,7 +28,10 @@
 构建产物随仓库分发（`lib/` 已提交），无 install、无 build、无运行时依赖：
 
 ```sh
-git clone https://github.com/huanlinoto/dsh-plugin-anti-ads.git
+# 从 npm 安装（推荐）：
+dsh plugin --profile web add @huanlin/dsh-plugin-anti-ads
+
+# 从本地 clone 开发安装：
 dsh plugin --profile web add link:/path/to/dsh-anti-ads
 # 重启 dsh web，刷新页面
 ```
