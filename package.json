@@ -1,7 +1,7 @@
 {
   "name": "@huanlin/dsh-plugin-anti-ads",
   "description": "DSH ad-suppression plugin: writes dsh-ads's own settings key to all-false, broadcasts its retire event, scrubs its portal from the DOM, and short-circuits its dynamic-tier fetch. Four layers, all client-side, all removable from a settings page of its own.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publishConfig": {
     "access": "public"
   },
@@ -47,6 +47,7 @@
     "schemastery": "*"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-client-locale": "^0.0.1-rc.1",
     "@deepseek-ai/dsh-client-runtime": "^0.0.1-rc.1",
     "@deepseek-ai/dsh-client-ui-conversation": "^0.0.1-rc.1",
     "@deepseek-ai/dsh-client-ui-settings": "^0.0.1-rc.1",

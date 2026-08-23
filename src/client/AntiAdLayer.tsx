@@ -44,8 +44,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { scrubAds } from './scrub.ts'
 import { hasRetireToken, useAdsGuard, useAntiAdsSettings } from './settings.ts'
+import { makeT, zh } from './locales.ts'
 
 /**
  * dsh-ads's registry route, mirrored from its `protocol.ts`. Used to answer
@@ -185,9 +187,11 @@ function Switch({ checked, label, onClick }: {
 
 /**
  * Mount the layer.
+ * @param props - the slot-provided locale seat (`t`), defaulting to the
+ * bundled zh dict for direct mounts outside the slot system.
  * @returns a portal carrying the badge and panel, or null when suppressed.
  */
-export function AntiAdLayer() {
+export function AntiAdLayer({ t = makeT(zh) }: { t?: PropsLocale<'dsh-anti-ads'>['t'] }) {
   const [settings, setSettings] = useAntiAdsSettings()
   const { enabled, aggressive, blockDynamic, deep } = settings
   // How many elements L2 has removed this page load. Not persisted: a counter
@@ -312,18 +316,18 @@ export function AntiAdLayer() {
         }}
       >
         <span aria-hidden="true">🛡</span>
-        {scrubbed > 0 ? `已拦截 ${scrubbed} 条` : '广告已拦截'}
+        {scrubbed > 0 ? t('blockedCount', { count: scrubbed }) : t('blockedAll')}
       </div>
       {open && (
         <div style={panelStyle}>
-          <div style={panelHeadStyle}>广告拦截（dsh-anti-ads）</div>
-          <Switch checked={enabled} label="启用拦截（关闭即恢复广告）" onClick={() => setter({ enabled: false })} />
-          <Switch checked={aggressive} label="兜底清理残留广告" onClick={() => setter({ aggressive: !aggressive })} />
-          <Switch checked={blockDynamic} label="屏蔽动态广告源" onClick={() => setter({ blockDynamic: !blockDynamic })} />
-          <Switch checked={deep} label="深层拦截（广播本次关闭）" onClick={() => setter({ deep: !deep })} />
+          <div style={panelHeadStyle}>{t('panelTitle')}</div>
+          <Switch checked={enabled} label={t('panelEnabled')} onClick={() => setter({ enabled: false })} />
+          <Switch checked={aggressive} label={t('toggleAggressive')} onClick={() => setter({ aggressive: !aggressive })} />
+          <Switch checked={blockDynamic} label={t('toggleBlockDynamic')} onClick={() => setter({ blockDynamic: !blockDynamic })} />
+          <Switch checked={deep} label={t('toggleDeep')} onClick={() => setter({ deep: !deep })} />
           <div style={noteStyle}>
-            通过 dsh-ads 自身的设置开关与「本次关闭」广播关闭全部广告位，并清理其残留弹层。
-            未安装 dsh-ads 时本插件无任何效果。
+            {t('panelNoteBefore')}
+            {t('panelNoteAfter')}
           </div>
         </div>
       )}

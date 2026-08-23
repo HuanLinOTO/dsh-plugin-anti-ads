@@ -18,7 +18,9 @@
  */
 
 import type { CSSProperties } from 'react'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { useAntiAdsSettings } from './settings.ts'
+import { makeT, zh } from './locales.ts'
 
 const REPO_URL = 'https://github.com/huanlinoto/dsh-plugin-anti-ads'
 
@@ -89,57 +91,58 @@ function Toggle({ on, label, onToggle }: { readonly on: boolean; readonly label:
 
 /**
  * Draw the settings page.
+ * @param props - the slot-provided locale seat (`t`), defaulting to the
+ * bundled zh dict for direct mounts outside the slot system.
  * @returns the section content column.
  */
-export function AntiAdsSection() {
+export function AntiAdsSection({ t = makeT(zh) }: { t?: PropsLocale<'dsh-anti-ads'>['t'] }) {
   const [settings, setSettings] = useAntiAdsSettings()
   const set = (patch: Partial<typeof settings>) => setSettings({ ...settings, ...patch })
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={sourceStyle}>
         <div>
-          本页由社区插件{' '}
+          {t('introBefore')}{' '}
           <a href={REPO_URL} target="_blank" rel="noreferrer noopener" style={linkStyle}>
             @huanlin/dsh-plugin-anti-ads
           </a>{' '}
-          提供，非 DeepSeek 官方功能。
+          {t('introAfter')}
         </div>
-        <div style={{ marginTop: 2 }}>仅对 dsh-ads 生效；未安装 dsh-ads 时本插件无任何效果。</div>
+        <div style={{ marginTop: 2 }}>{t('scopeNote')}</div>
       </div>
       <div style={{ ...blurbStyle, marginBottom: 6, opacity: 0.6 }}>
-        拦截方式：写入 dsh-ads 自身的设置使其关闭全部广告位，广播其「本次关闭」事件，并清理残留弹层。
+        {t('methodNote')}
       </div>
       <div style={rowStyle}>
         <div>
-          <div style={labelStyle}>🛡 启用拦截</div>
-          <div style={blurbStyle}>关闭后恢复 dsh-ads 的默认设置，广告回到页面</div>
+          <div style={labelStyle}>{t('enabledTitle')}</div>
+          <div style={blurbStyle}>{t('enabledDesc')}</div>
         </div>
-        <Toggle on={settings.enabled} label="启用拦截" onToggle={() => set({ enabled: !settings.enabled })} />
+        <Toggle on={settings.enabled} label={t('enabledAria')} onToggle={() => set({ enabled: !settings.enabled })} />
       </div>
       <div style={rowStyle}>
         <div>
-          <div style={labelStyle}>🧹 兜底清理残留广告</div>
-          <div style={blurbStyle}>监听页面变化，自动移除绕过设置的广告弹层</div>
+          <div style={labelStyle}>{t('aggressiveTitle')}</div>
+          <div style={blurbStyle}>{t('aggressiveDesc')}</div>
         </div>
-        <Toggle on={settings.aggressive} label="兜底清理残留广告" onToggle={() => set({ aggressive: !settings.aggressive })} />
+        <Toggle on={settings.aggressive} label={t('toggleAggressive')} onToggle={() => set({ aggressive: !settings.aggressive })} />
       </div>
       <div style={rowStyle}>
         <div>
-          <div style={labelStyle}>📡 屏蔽动态广告源</div>
-          <div style={blurbStyle}>拦截 dsh-ads 的社区插件广告目录请求</div>
+          <div style={labelStyle}>{t('blockDynamicTitle')}</div>
+          <div style={blurbStyle}>{t('blockDynamicDesc')}</div>
         </div>
-        <Toggle on={settings.blockDynamic} label="屏蔽动态广告源" onToggle={() => set({ blockDynamic: !settings.blockDynamic })} />
+        <Toggle on={settings.blockDynamic} label={t('toggleBlockDynamic')} onToggle={() => set({ blockDynamic: !settings.blockDynamic })} />
       </div>
       <div style={rowStyle}>
         <div>
-          <div style={labelStyle}>🧯 深层拦截（广播本次关闭）</div>
-          <div style={blurbStyle}>向 dsh-ads 广播其自身的「本次会话关闭」事件，整个广告层隐藏到刷新</div>
+          <div style={labelStyle}>{t('deepTitle')}</div>
+          <div style={blurbStyle}>{t('deepDesc')}</div>
         </div>
-        <Toggle on={settings.deep} label="深层拦截（广播本次关闭）" onToggle={() => set({ deep: !settings.deep })} />
+        <Toggle on={settings.deep} label={t('toggleDeep')} onToggle={() => set({ deep: !settings.deep })} />
       </div>
       <div style={{ ...blurbStyle, marginTop: 18 }}>
-        关闭「启用拦截」会同时把 dsh-ads 的设置恢复为默认；若「深层拦截」已广播过本次关闭，dsh-ads
-        的广告层要到刷新页面后才会回来。
+        {t('masterDisclaimer')}
       </div>
     </div>
   )

@@ -17,16 +17,26 @@
  */
 
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+// Type-only: pulls the ctx.locale Context merge (LocaleRuntime) so the
+// apply body can register/bind the plugin's own namespace.
+import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the `conversation.input.dock` SlotMap declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // Type-only: pulls the `settings.section` SlotMap declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import { AntiAdLayer } from './AntiAdLayer.tsx'
 import { AntiAdsSection } from './AntiAdsSection.tsx'
+import { dicts } from './dictionaries.ts'
+import { NS, en, zh } from './locales.ts'
 
 export const name = 'dsh-anti-ads'
 
-export const inject = ['slots']
+export const inject = ['slots', 'locale']
+
+/** Structural view of better-locale's override store (optional; no runtime dep). */
+interface BetterLocaleOverrideStore {
+  register(ns: string, dicts: Record<string, Record<string, string>>): () => void
+}
 
 /**
  * Register both mount points.
@@ -34,15 +44,33 @@ export const inject = ['slots']
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  // The plugin's own copy namespace, following DSH's native zh/en.
+  ctx.effect(
+    () => ctx.locale.register(NS, { zh, en }),
+    'dsh-anti-ads: own copy namespace',
+  )
+  const t = ctx.locale.bind(NS)
+
   // One order later than dsh-ads's own dock entry (90), so the write-through
   // lands after its layer is mounted and its usePersisted listeners are live.
   ctx.slots.inject('conversation.input.dock', () => ctx.slots.register(
-    { name: 'conversation.input.dock', id: 'dsh-anti-ads', order: 100 },
+    { name: 'conversation.input.dock', id: 'dsh-anti-ads', order: 100, locale: NS },
     AntiAdLayer,
   ))
   // A page of its own, labelled third-party exactly like dsh-ads's page is.
   ctx.slots.inject('settings.section', () => ctx.slots.register(
-    { name: 'settings.section', id: 'dsh-anti-ads', order: 100, label: () => '广告拦截（非官方）' },
+    { name: 'settings.section', id: 'dsh-anti-ads', order: 100, label: () => t('navLabel'), locale: NS },
     AntiAdsSection,
   ))
+
+  // better-locale override: register the 19-language dicts so a selected
+  // override language (with DSH on 'en') replaces the plugin's copy. The
+  // service is optional — no better-locale, no dicts.
+  const betterLocale = ctx.get('betterLocale') as BetterLocaleOverrideStore | undefined
+  if (betterLocale !== undefined) {
+    ctx.effect(
+      () => betterLocale.register(NS, dicts),
+      'dsh-plugin-anti-ads: better-locale override dicts',
+    )
+  }
 }
