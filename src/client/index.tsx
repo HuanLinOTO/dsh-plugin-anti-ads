@@ -16,7 +16,7 @@
  * @module @huanlin/dsh-plugin-anti-ads
  */
 
-import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only: pulls the ctx.locale Context merge (LocaleRuntime) so the
 // apply body can register/bind the plugin's own namespace.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -24,6 +24,8 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // Type-only: pulls the `settings.section` SlotMap declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+// Type-only: pulls the renderer-owned `ctx.slots` Context merge.
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { AntiAdLayer } from './AntiAdLayer.tsx'
 import { AntiAdsSection } from './AntiAdsSection.tsx'
 import { dicts } from './dictionaries.ts'
